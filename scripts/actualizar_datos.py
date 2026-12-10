@@ -24,20 +24,24 @@ WFS_QUEBR = ("g_acti_quebrada/ows?service=WFS&version=1.0.0&request=GetFeature"
              "&typeName=g_acti_quebrada:view_av_activ_qdra&outputFormat=application/json"
              "&propertyName=nivel,nombdep,nombprov,nombdist,geom")
 QUEBRADA_KM = 2.0
-UA = {"User-Agent": "Mozilla/5.0 (compatible; MapaSEIN/1.0)", "Accept": "application/json,*/*"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; MapaSEIN/1.0)", "Accept": "application/json,*/*", "Accept-Encoding": "gzip"}
 
 
 def log(*a):
     print(*a, flush=True)
 
 
-def get(url, timeout=120, intentos=3):
+def get(url, timeout=60, intentos=3):
     ultimo = None
     for k in range(intentos):
         try:
             req = urllib.request.Request(url, headers=UA)
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return json.loads(r.read().decode("utf-8"))
+                raw = r.read()
+                if r.headers.get("Content-Encoding", "").lower() == "gzip":
+                    import gzip
+                    raw = gzip.decompress(raw)
+                return json.loads(raw.decode("utf-8"))
         except Exception as e:                                   # noqa: BLE001
             ultimo = e
             log("  intento %d/%d falló: %s -> %s" % (k + 1, intentos, url[:110], e))
@@ -216,14 +220,14 @@ def main():
                 log("  sin detalle de %s: %s" % (s["code"], e))
 
     log("Descargando avisos de lluvia 24 h…")
-    avisos = intentar("aviso", "_", lambda: get(GEO + WFS_AVISO, 120))
+    avisos = intentar("aviso", "_", lambda: get(GEO + WFS_AVISO, 90))
     log("Descargando activación de quebradas (puede tardar)…")
 
     def quebr():
         try:
-            return get(GEO + WFS_QUEBR, 180)
+            return get(GEO + WFS_QUEBR, 120, intentos=2)
         except Exception:                                        # noqa: BLE001
-            return get(GEO + WFS_QUEBR.replace("&propertyName=nivel,nombdep,nombprov,nombdist,geom", ""), 180)
+            return get(GEO + WFS_QUEBR.replace("&propertyName=nivel,nombdep,nombprov,nombdist,geom", ""), 120, intentos=2)
     quebradas = intentar("qdr", "_", quebr)
 
     if avisos is not None and quebradas is not None and estado["aviso"] and estado["qdr"]:
