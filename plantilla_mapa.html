@@ -245,8 +245,6 @@ function wms(ws,layer,opts={}){
 }
 const wmsAviso = wms("g_prono_pp_24h","view_aviso24h",{opacity:.6});
 const wmsQuebr = wms("g_acti_quebrada","view_av_activ_qdra",{opacity:.8});
-const wmsPP24  = wms("g_prono_pp_24h","precip_smn0001",{opacity:.55});
-const wmsAnom  = wms("g_04_02","04_02_008_03_002_512_0000_00_00",{opacity:.55});
 const gCent = L.layerGroup(), gStn = L.layerGroup(), gRes = L.layerGroup();
 gCent.addTo(map); wmsAviso.addTo(map);      // estaciones y demás capas quedan desactivadas por defecto
 L.control.layers(bases,{
@@ -254,9 +252,7 @@ L.control.layers(bases,{
   "Estaciones hidrológicas": gStn,
   "Embalses (% de llenado)": gRes,
   "Aviso de lluvias intensas 24 h (SENAMHI)": wmsAviso,
-  "Activación de quebradas (SENAMHI)": wmsQuebr,
-  "Pronóstico de precipitación 24 h (SENAMHI)": wmsPP24,
-  "Anomalía de precipitación mensual (SENAMHI)": wmsAnom
+  "Activación de quebradas (SENAMHI)": wmsQuebr
 },{collapsed:false,position:"topright"}).addTo(map);
 L.control.scale({imperial:false}).addTo(map);
 const lg=L.control({position:"bottomright"});
@@ -520,7 +516,10 @@ $("#btnCsv").onclick=()=>{
   const blob=new Blob(["\ufeff"+h.map(q).join(",")+"\n"+rows.join("\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`riesgo_centrales_${new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}.csv`; a.click();
 };
-if(EMBED){ $("#liveCtl").style.display="none"; }
+if(EMBED){   // en Streamlit: recargar la página para tomar el datos.json más reciente
+  $("#liveCtl").innerHTML='<button id="btnNow">Recargar datos</button><span>Los datos se actualizan solos; use este botón para ver los más recientes.</span>';
+  $("#btnNow").onclick=()=>{ try{ window.parent.location.reload(); }catch(e){ location.reload(); } };
+}
 render(); loadAll();
 </script>
 </body>
