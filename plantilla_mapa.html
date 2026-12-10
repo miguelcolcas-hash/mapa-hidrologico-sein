@@ -7,54 +7,84 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{
-  --ink:#1b2733; --muted:#64748b; --line:#e2e8f0; --bg:#f6f8fa; --card:#fff;
-  --l0:#4f9d78; --l1:#e5b800; --l2:#f08a1c; --l3:#d62828; --brand:#0b5cad;
+  --ink:#10283d; --muted:#5a6b7b; --line:#dbe3ea; --paper:#f4f7f9; --water:#1f6aa5;
+  --l0:#4f9d78; --l1:#e5b800; --l2:#f08a1c; --l3:#d62828;
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;font-family:Segoe UI,system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);font-size:13px}
+html,body{height:100%;margin:0;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}
 #app{display:flex;height:100%}
-#panel{width:390px;max-width:100%;background:var(--bg);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:1000;overflow:hidden}
+#panel{width:380px;max-width:100%;background:var(--paper);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:1000;overflow:hidden}
 #map{flex:1;min-width:0;background:#dfe7ee}
-header{padding:12px 14px 10px;background:#0f2a43;color:#fff}
-header h1{margin:0;font-size:16px;line-height:1.25;font-weight:650}
-header small{display:block;font-weight:400;opacity:.75;font-size:11.5px;margin-top:2px}
-#scroll{overflow:auto;flex:1;padding:10px 12px 18px}
-#banner{display:none;margin:0 0 10px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.35}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--water);outline-offset:2px}
+
+header{padding:14px 16px 12px;background:var(--ink);color:#fff}
+header h1{margin:0;font-size:16px;line-height:1.25;font-weight:650;letter-spacing:.005em}
+header p{margin:3px 0 0;font-size:12px;opacity:.72;line-height:1.35}
+
+#top{padding:12px 14px 10px;background:#fff;border-bottom:1px solid var(--line)}
+#banner{display:none;margin:0 0 10px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.4}
 #banner.warn{display:block;background:#fff4d6;border:1px solid #f0d27a;color:#6b5200}
 #banner.err{display:block;background:#fde8e8;border:1px solid #f1a9a9;color:#7a1414}
 #banner code{background:rgba(0,0,0,.07);padding:1px 4px;border-radius:3px}
-.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;border-left-width:4px}
-.kpi b{display:block;font-size:20px;line-height:1.1}
-.kpi span{color:var(--muted);font-size:11.5px}
-.k3{border-left-color:var(--l3)}.k2{border-left-color:var(--l2)}.k1{border-left-color:var(--l1)}.k0{border-left-color:var(--brand)}
-.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
-.box h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-.row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
-.row label{color:var(--muted);min-width:78px}
-select,input[type=search],button{font:inherit;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
-input[type=search]{flex:1;min-width:120px}
-input[type=range]{flex:1}
-button{cursor:pointer}
-button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
-button:disabled{opacity:.6;cursor:wait}
-.chips{display:flex;flex-wrap:wrap;gap:5px}
-.chip{border:1px solid #cbd5e1;border-radius:999px;padding:3px 9px;background:#fff;cursor:pointer;user-select:none;font-size:12px}
-.chip.on{background:#0f2a43;color:#fff;border-color:#0f2a43}
-.status{font-size:11.5px;color:var(--muted);line-height:1.5}
-.status i{font-style:normal;display:inline-block;width:14px}
-.ok{color:#237a4b}.bad{color:#b42318}
-.item{display:flex;gap:9px;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
-.item:hover{background:#eef4fa}
-.item .dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:3px;border:2px solid}
-.item .t{font-weight:600}
-.item .s{color:var(--muted);font-size:11.5px}
-.item .r{font-size:11.5px;margin-top:2px}
+
+.sumhead{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+#sumTitle{font-size:15px;font-weight:650;line-height:1.25}
+#sumSub{color:var(--muted);font-size:12px;margin-top:1px}
+.linkbtn{margin-left:auto;flex:none;background:none;border:0;color:var(--water);cursor:pointer;padding:2px 0;font-size:12px;text-decoration:underline;text-underline-offset:2px}
+
+#lvBtns{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.lv{all:unset;box-sizing:border-box;cursor:pointer;padding:8px 6px 7px;text-align:center;border-top:4px solid var(--c);background:var(--tint);transition:opacity .15s,background .15s}
+.lv + .lv{border-left:1px solid var(--line)}
+.lv b{display:block;font-size:22px;line-height:1.1;font-weight:650;color:var(--ink)}
+.lv span{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.lv:not(.on){background:#fff;border-top-color:#cdd6de}
+.lv:not(.on) b{color:#9aa7b3}
+.lv:hover{opacity:.88}
+.lv:focus-visible{outline:2px solid var(--water);outline-offset:-3px}
+
+#filters{margin-top:12px}
+#q{width:100%;padding:7px 10px;border:1px solid #c5d0da;border-radius:8px;background:#fff}
+#q::placeholder{color:#8896a3}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 7px;border:1px solid var(--line);border-radius:999px;font-size:12px;background:#fff}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip:not(.on){color:#8896a3;background:transparent}
+.chip:not(.on) i{background:#cdd6de}
+
+#state{margin-top:11px;padding-top:9px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;line-height:1.5}
+#status .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}
+.okd{background:var(--l0)}.warnd{background:var(--l1)}
+#liveCtl{margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#liveCtl select,#liveCtl button{padding:3px 8px;border:1px solid #c5d0da;border-radius:6px;background:#fff;cursor:pointer}
+#liveCtl button{background:var(--water);border-color:var(--water);color:#fff}
+#liveCtl button:disabled{opacity:.6;cursor:wait}
+
+#scroll{flex:1;overflow:auto;padding:4px 0 18px}
+.grp{margin:0}
+.grp h2,.grp summary{position:sticky;top:0;z-index:1;margin:0;padding:12px 16px 6px;background:var(--paper);font-size:13.5px;font-weight:650;display:flex;align-items:center;gap:8px;list-style:none;cursor:default}
+.grp summary{cursor:pointer}
+.grp summary::-webkit-details-marker{display:none}
+.grp h2::before,.grp summary::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.grp summary::after{content:"Mostrar";margin-left:auto;font-weight:400;font-size:12px;color:var(--water)}
+.grp[open] summary::after{content:"Ocultar"}
+.grp h2 span,.grp summary span{font-weight:400;color:var(--muted)}
+.item{padding:8px 16px 9px 13px;border-left:3px solid var(--c);margin:0 0 1px 0;cursor:pointer;background:#fff}
+.item:hover{background:#eaf2f8}
+.item .nm{display:flex;gap:8px;font-weight:600}
+.item .mw{margin-left:auto;font-weight:400;color:var(--muted);flex:none}
+.item .meta{color:var(--muted);font-size:12px}
+.item .why{margin-top:3px;font-size:12px;line-height:1.4}
+.item .why em{font-style:normal;color:var(--muted)}
+.empty{margin:18px 16px;color:var(--muted);line-height:1.5}
+
+#meto{margin:14px 14px 0;color:#334155}
+#meto summary{cursor:pointer;font-weight:600;color:var(--water)}
+#meto p,#meto li{line-height:1.5;margin:6px 0}
+#meto ul{padding-left:18px;margin:6px 0}
+
 .badge{display:inline-block;padding:1px 7px;border-radius:999px;color:#fff;font-size:11px;font-weight:600}
 .b0{background:var(--l0)}.b1{background:var(--l1);color:#3a2f00}.b2{background:var(--l2)}.b3{background:var(--l3)}
-details.box summary{cursor:pointer;font-weight:600}
-details.box p,details.box li{color:#334155;line-height:1.45;margin:6px 0}
-details.box ul{padding-left:18px;margin:6px 0}
 .legend{background:#fff;padding:8px 10px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.25);line-height:1.6;font-size:12px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .pop h4{margin:0 0 2px;font-size:14px}
@@ -67,73 +97,56 @@ details.box ul{padding-left:18px;margin:6px 0}
 .pop .fc td{border:1px solid #fff}
 .stn{width:13px;height:13px;transform:rotate(45deg);border:2px solid #475569;box-sizing:border-box}
 .res{width:12px;height:12px;border:2px solid #0b3a66;border-radius:2px;box-sizing:border-box}
-#toggle{display:none;position:fixed;top:10px;left:10px;z-index:1200;background:#0f2a43;color:#fff;border:0;padding:8px 11px}
+#toggle{display:none;position:fixed;top:10px;left:10px;z-index:1200;background:var(--ink);color:#fff;border:0;padding:8px 11px;border-radius:6px}
 @media(max-width:820px){
   #panel{position:fixed;inset:0 auto 0 0;width:92%;transform:translateX(-100%);transition:transform .2s}
   #panel.open{transform:none}
   #toggle{display:block}
 }
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
 </style>
 </head>
 <body>
 <div id="app">
   <aside id="panel">
     <header>
-      <h1>Monitoreo hidrológico de centrales del SEIN<small>Caudales, pronóstico y avisos de lluvia del SENAMHI · actualización automática</small></h1>
+      <h1>Centrales del SEIN y lluvias</h1>
+      <p>Riesgo según caudales, pronóstico y avisos del SENAMHI</p>
     </header>
-    <div id="scroll">
+    <div id="top">
       <div id="banner"></div>
-
-      <div class="kpis">
-        <div class="kpi k3"><b id="k3">–</b><span>centrales en nivel <b style="display:inline;font-size:inherit">crítico</b></span></div>
-        <div class="kpi k2"><b id="k2">–</b><span>centrales en <b style="display:inline;font-size:inherit">alerta</b></span></div>
-        <div class="kpi k1"><b id="k1">–</b><span>centrales en <b style="display:inline;font-size:inherit">vigilancia</b></span></div>
-        <div class="kpi k0"><b id="kmw">–</b><span>MW en alerta o crítico</span></div>
+      <div class="sumhead">
+        <div><div id="sumTitle">Cargando…</div><div id="sumSub"></div></div>
+        <button class="linkbtn" id="btnCsv" title="Descargar la lista filtrada">Exportar CSV</button>
       </div>
-
-      <div class="box">
-        <h3>Actualización</h3>
-        <div class="row">
-          <label>Cada</label>
-          <select id="every">
-            <option value="5">5 min</option><option value="10" selected>10 min</option>
-            <option value="30">30 min</option><option value="60">60 min</option>
-          </select>
-          <button class="primary" id="btnNow">Actualizar ahora</button>
+      <div id="lvBtns" role="group" aria-label="Filtrar por nivel de riesgo"></div>
+      <div id="filters">
+        <input type="search" id="q" placeholder="Buscar central, empresa o departamento" aria-label="Buscar central">
+        <div class="chips" id="types" role="group" aria-label="Filtrar por tipo de central"></div>
+      </div>
+      <div id="state">
+        <div id="status">Cargando…</div>
+        <div id="liveCtl">
+          <label for="every">Actualizar cada</label>
+          <select id="every"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="30">30 min</option><option value="60">60 min</option></select>
+          <button id="btnNow">Actualizar ahora</button>
         </div>
-        <div class="status" id="status">Cargando…</div>
       </div>
-
-      <div class="box">
-        <h3>Filtros</h3>
-        <div class="row"><label>Buscar</label><input type="search" id="q" placeholder="Central, empresa o departamento"></div>
-        <div class="row"><label>Nivel mínimo</label>
-          <select id="minLv">
-            <option value="0">Todas</option><option value="1">Vigilancia o más</option>
-            <option value="2">Alerta o más</option><option value="3">Solo crítico</option>
-          </select>
-        </div>
-        <div class="row"><label>Radio</label><input type="range" id="radius" min="10" max="100" step="5" value="40"><b id="radiusV">40 km</b></div>
-        <div class="chips" id="types"></div>
-      </div>
-
-      <div class="box" style="padding:4px 6px">
-        <div class="row" style="padding:4px 4px 0"><b id="listTitle">Centrales</b><span style="flex:1"></span><button id="btnCsv">Exportar CSV</button></div>
-        <div id="list"></div>
-      </div>
-
-      <details class="box">
-        <summary>Metodología y fuentes</summary>
-        <p>Cada central recibe el <b>nivel más alto</b> entre estos factores (se muestran como motivos en su ficha):</p>
+    </div>
+    <div id="scroll">
+      <div id="list"></div>
+      <details id="meto">
+        <summary>Cómo se calcula el riesgo</summary>
+        <p>Cada central toma el nivel más alto entre estos factores, y la ficha de la central los detalla:</p>
         <ul>
-          <li><b>Estación hidrológica cercana</b> en umbral amarillo, naranja o rojo (caudal o nivel actual). Radio ajustable; para hidroeléctricas también cuenta una estación del <b>mismo río</b> hasta 80 km.</li>
-          <li><b>Pronóstico de caudal a 5 días</b> que supere los umbrales de una estación cercana.</li>
-          <li><b>Aviso de lluvias intensas 24 h</b> cuyo polígono contenga la central (escala oficial: Nivel 1 blanco = sin riesgo; 2 amarillo → vigilancia; 3 naranja → alerta; 4 rojo → crítico).</li>
-          <li><b>Activación de quebradas</b> a menos de 2 km de la central (misma escala de niveles).</li>
-          <li>Anomalía de caudal ≥ 200 % en una estación del mismo río → vigilancia.</li>
+          <li><b>Caudal actual:</b> una estación a menos de 40 km (o del mismo río, hasta 80 km) está en umbral amarillo, naranja o rojo. Las centrales que no son hidroeléctricas usan 20 km.</li>
+          <li><b>Pronóstico de caudal:</b> en los próximos 5 días una de esas estaciones supera sus umbrales.</li>
+          <li><b>Aviso de lluvias 24 h:</b> la central está dentro de un aviso. Nivel 1 (blanco) no cuenta; 2 amarillo es vigilancia, 3 naranja es alerta y 4 rojo es crítico.</li>
+          <li><b>Quebradas activadas:</b> hay una a menos de 2 km, con la misma escala de niveles.</li>
+          <li><b>Anomalía de caudal:</b> 200 % o más sobre lo normal en una estación del mismo río cuenta como vigilancia.</li>
         </ul>
-        <p>Las centrales no hidroeléctricas usan la mitad del radio. Es un cribado de apoyo a la decisión: la cercanía no implica que la central esté aguas abajo o aguas arriba de la estación; confirmar con el hidrograma y el aviso oficial.</p>
-        <p>Fuentes: <a href="https://observatorio.senamhi.gob.pe/investigadores/agua/monitoreo-hidrologico" target="_blank" rel="noopener">Observatorio SENAMHI – Monitoreo hidrológico</a> (API de servicios), <a href="https://idesep.senamhi.gob.pe/portalidesep/" target="_blank" rel="noopener">IDESEP</a> (WMS/WFS de avisos y quebradas). Ubicación de centrales: shapefile Centrales_R del SEIN.</p>
+        <p>Es un filtro de apoyo. Estar cerca de una estación no significa estar aguas arriba o abajo de ella: confirme con el hidrograma y el aviso oficial.</p>
+        <p>Fuentes: <a href="https://observatorio.senamhi.gob.pe/investigadores/agua/monitoreo-hidrologico" target="_blank" rel="noopener">Observatorio SENAMHI</a> e <a href="https://idesep.senamhi.gob.pe/portalidesep/" target="_blank" rel="noopener">IDESEP</a>. La ubicación de las centrales viene del shapefile Centrales_R del SEIN.</p>
       </details>
     </div>
   </aside>
@@ -170,7 +183,9 @@ const TYPES = {
   RES:{name:"Reserva",        color:"#888888"},
   NUC:{name:"Nuclear",        color:"#c2185b"}
 };
-const CFG = {radius:40, riverRadius:80, quebradaKm:2, refreshMin:10, minLv:0, q:"", types:new Set(Object.keys(TYPES))};
+const CFG = {radius:40, riverRadius:80, quebradaKm:2, refreshMin:10, q:"", levels:new Set([0,1,2,3]), types:new Set(Object.keys(TYPES))};
+const LBL = ["sin riesgo","vigilancia","alerta","crítico"];
+let openSinRiesgo = false;
 const qp = new URLSearchParams(location.search);
 
 const API_BASES = [];
@@ -219,11 +234,11 @@ let nextAt = 0, busy = false;
 /* ============ MAPA ============ */
 const map = L.map("map",{zoomControl:true, preferCanvas:true}).fitBounds([[-18.6,-81.6],[-0.2,-68.4]]);
 const bases = {
-  "Mapa claro": L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:18,attribution:"© OpenStreetMap, © CARTO"}),
   "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}),
+  "Mapa claro": L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:18,attribution:"© OpenStreetMap, © CARTO"}),
   "Satélite": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:18,attribution:"Esri World Imagery"})
 };
-bases["Mapa claro"].addTo(map);
+bases["OpenStreetMap"].addTo(map);
 function wms(ws,layer,opts={}){
   return L.tileLayer.wms(`https://idesep.senamhi.gob.pe/geoserver/${ws}/wms`,
     Object.assign({layers:layer,format:"image/png",transparent:true,version:"1.1.1",opacity:.65,attribution:"SENAMHI · IDESEP"},opts));
@@ -233,7 +248,7 @@ const wmsQuebr = wms("g_acti_quebrada","view_av_activ_qdra",{opacity:.8});
 const wmsPP24  = wms("g_prono_pp_24h","precip_smn0001",{opacity:.55});
 const wmsAnom  = wms("g_04_02","04_02_008_03_002_512_0000_00_00",{opacity:.55});
 const gCent = L.layerGroup(), gStn = L.layerGroup(), gRes = L.layerGroup();
-gCent.addTo(map); gStn.addTo(map); wmsAviso.addTo(map);
+gCent.addTo(map); wmsAviso.addTo(map);      // estaciones y demás capas quedan desactivadas por defecto
 L.control.layers(bases,{
   "Centrales eléctricas": gCent,
   "Estaciones hidrológicas": gStn,
@@ -247,7 +262,7 @@ L.control.scale({imperial:false}).addTo(map);
 const lg=L.control({position:"bottomright"});
 lg.onAdd=()=>{const d=L.DomUtil.create("div","legend");
   d.innerHTML="<b>Riesgo de la central</b><br>"+LV.map(l=>`<i style="background:${l.color}"></i>${l.name}`).join("<br>")+
-  "<br><b>Estación</b><br><i style='border-radius:0;transform:rotate(45deg) scale(.8);background:#fff;border:2px solid #475569'></i>Normal / color = umbral";
+  "<br><b>Aviso de lluvia 24 h (SENAMHI)</b><br>"+[["#ffffff","Nivel 1 · sin riesgo"],["#FFFF05","Nivel 2"],["#FEAE31","Nivel 3"],["#FB0505","Nivel 4"]].map(a=>`<i style="border-radius:2px;background:${a[0]};border:1px solid #888"></i>${a[1]}`).join("<br>");
   return d;};
 lg.addTo(map);
 
@@ -333,7 +348,7 @@ function assess(c){
 function assessAll(){ CENTRALES.forEach(assess); }
 
 /* ============ RENDER ============ */
-const passes = c => CFG.types.has(c.t) && c.lvl>=CFG.minLv &&
+const passes = c => CFG.types.has(c.t) && CFG.levels.has(c.lvl) &&
   (!CFG.q || norm([c.n,c.e,c.dep,c.prov,c.dist].join(" ")).includes(norm(CFG.q)));
 
 function render(){
@@ -353,31 +368,38 @@ function render(){
     const ic=L.divIcon({className:"",iconSize:[12,12],html:`<div class="res" style="background:${esc((r.category||{}).color||"#9ab")}"></div>`});
     L.marker([r.latitude,r.longitude],{icon:ic}).bindPopup(`<div class="pop"><h4>Embalse ${esc(r.name)}</h4><div class="sub">${esc(r.sector||"")} · ${esc(r.date||"")}</div><b>${fmt(r.percentage,1)} %</b> de llenado</div>`).addTo(gRes);
   });
-  // KPIs
-  const cnt=[0,0,0,0]; let mw=0; CENTRALES.forEach(c=>{cnt[c.lvl]++; if(c.lvl>=2) mw+=c.p;});
-  $("#k3").textContent=cnt[3]; $("#k2").textContent=cnt[2]; $("#k1").textContent=cnt[1]; $("#kmw").textContent=fmt(mw,0);
+  renderSummary();
   renderList(); renderStatus();
+}
+function renderSummary(){
+  const cnt=[0,0,0,0]; let mw=0; CENTRALES.forEach(c=>{cnt[c.lvl]++; if(c.lvl>=2) mw+=c.p;});
+  const alto=cnt[2]+cnt[3], conRiesgo=cnt[1]+alto;
+  $("#sumTitle").textContent = alto ? `${alto} ${alto===1?"central":"centrales"} en alerta o crítico`
+    : cnt[1] ? `${cnt[1]} ${cnt[1]===1?"central":"centrales"} en vigilancia` : "Ninguna central en riesgo";
+  $("#sumSub").textContent = alto ? `${fmt(mw,0)} MW de potencia efectiva expuesta` : `${conRiesgo} de ${CENTRALES.length} centrales con algún factor`;
+  $("#lvBtns").innerHTML = [3,2,1,0].map(i=>`<button class="lv${CFG.levels.has(i)?" on":""}" data-l="${i}" aria-pressed="${CFG.levels.has(i)}" style="--c:${LV[i].color};--tint:${LV[i].color}1f"><b>${cnt[i]}</b><span>${LBL[i]}</span></button>`).join("");
 }
 function renderList(){
   const arr = CENTRALES.filter(passes).sort((a,b)=>b.lvl-a.lvl||b.p-a.p);
-  $("#listTitle").textContent = `Centrales (${arr.length})`;
-  $("#list").innerHTML = arr.slice(0,300).map(c=>`
-    <div class="item" data-i="${c.i}">
-      <div class="dot" style="background:${LV[c.lvl].color};border-color:${(TYPES[c.t]||{}).color}"></div>
-      <div style="flex:1;min-width:0">
-        <div class="t">${esc(c.n)} <span class="badge b${c.lvl}">${LV[c.lvl].name}</span></div>
-        <div class="s">${esc((TYPES[c.t]||{}).name)} · ${fmt(c.p,1)} MW · ${esc(c.dep)}</div>
-        ${c.reasons[0]?`<div class="r">${c.reasons[0].txt}</div>`:""}
-      </div></div>`).join("") || `<div class="s" style="padding:10px">Sin centrales con estos filtros.</div>`;
+  const row = c => `<div class="item" data-i="${c.i}" tabindex="0" role="button" style="--c:${LV[c.lvl].color}">
+      <div class="nm"><span>${esc(c.n)}</span><span class="mw">${fmt(c.p,1)} MW</span></div>
+      <div class="meta">${esc((TYPES[c.t]||{}).name)}, ${esc(c.dep)}</div>
+      ${c.reasons[0]?`<div class="why">${c.reasons[0].txt}${c.reasons.length>1?` <em>(y ${c.reasons.length-1} más)</em>`:""}</div>`:""}</div>`;
+  const html = [3,2,1,0].map(l=>{
+    const it=arr.filter(c=>c.lvl===l); if(!it.length) return "";
+    if(l===0) return `<details class="grp" id="grp0" style="--c:${LV[0].color}"${openSinRiesgo||CFG.q?" open":""}><summary>Sin riesgo <span>${it.length}</span></summary>${it.map(row).join("")}</details>`;
+    const nom=["","Vigilancia","Alerta","Crítico"][l];
+    return `<section class="grp" style="--c:${LV[l].color}"><h2>${nom} <span>${it.length}</span></h2>${it.map(row).join("")}</section>`;
+  }).join("");
+  $("#list").innerHTML = html || `<p class="empty">Ninguna central coincide con los filtros. Active otro nivel o tipo, o borre la búsqueda.</p>`;
 }
 function renderStatus(){
-  const ok = k => S.src[k]===true ? `<i class="ok">✓</i>` : `<i class="bad">✗</i>`;
-  const t = d => d ? `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` : "–";
-  $("#status").innerHTML =
-    `Dato SENAMHI: <b>${esc(S.updatedAt||"–")}</b> · consultado ${t(S.fetchedAt)}${S.fromCache?" (caché)":""}<br>
-     ${ok("sta")}estaciones ${ok("daily")}caudales ${ok("fc")}pronóstico ${ok("res")}embalses<br>
-     ${ok("aviso")}aviso 24 h ${ok("qdr")}quebradas${EMBED?"":` ·
-     próxima en <b id="cd">–</b>`}`;
+  const keys=[["sta","estaciones"],["daily","caudales"],["fc","pronóstico"],["res","embalses"],["aviso","aviso de lluvia"],["qdr","quebradas"]];
+  const fallan=keys.filter(k=>S.src[k[0]]===false).map(k=>k[1]);
+  $("#status").innerHTML = `<span class="dot ${fallan.length?"warnd":"okd"}"></span>Datos del SENAMHI de las ${esc((S.updatedAt||"–").slice(-5))} del ${esc((S.updatedAt||"").slice(8,10))}/${esc((S.updatedAt||"").slice(5,7))}`
+    + (S.fromCache?" (guardados)":"")
+    + (fallan.length?`. Sin datos de: ${fallan.join(", ")}.`:".")
+    + (EMBED?"":` Próxima actualización en <b id="cd">–</b>.`);
 }
 function tick(){ if(EMBED) return; const el=$("#cd"); if(!el) return; const s=Math.max(0,Math.round((nextAt-Date.now())/1000)); el.textContent=`${Math.floor(s/60)}:${pad(s%60)}`;
   if(Date.now()>=nextAt && !busy) loadAll(); }
@@ -477,17 +499,19 @@ async function loadQuebradas(){
 /* ============ EVENTOS UI ============ */
 $("#btnNow").onclick=()=>loadAll();
 $("#every").onchange=e=>{CFG.refreshMin=+e.target.value; nextAt=Date.now()+CFG.refreshMin*60e3;};
-$("#minLv").onchange=e=>{CFG.minLv=+e.target.value; render();};
 $("#q").oninput=e=>{CFG.q=e.target.value; render();};
-$("#radius").oninput=e=>{CFG.radius=+e.target.value; $("#radiusV").textContent=CFG.radius+" km";};
-$("#radius").onchange=()=>{assessAll(); render();};
 $("#list").onclick=e=>{const it=e.target.closest(".item"); if(!it) return; const c=CENTRALES[+it.dataset.i];
   if(!gCent.hasLayer(c.m)) gCent.addLayer(c.m); map.setView([c.lat,c.lon],Math.max(map.getZoom(),9)); c.m.openPopup();
   $("#panel").classList.remove("open");};
 $("#types").innerHTML=Object.entries(TYPES).filter(([k])=>CENTRALES.some(c=>c.t===k)).map(([k,v])=>
-  `<span class="chip on" data-k="${k}" style="border-color:${v.color}">${v.name}</span>`).join("");
+  `<button class="chip on" data-k="${k}" aria-pressed="true" style="--c:${v.color}"><i></i>${v.name}</button>`).join("");
 $("#types").onclick=e=>{const ch=e.target.closest(".chip"); if(!ch) return; const k=ch.dataset.k;
-  if(CFG.types.has(k)){CFG.types.delete(k); ch.classList.remove("on");} else {CFG.types.add(k); ch.classList.add("on");} render();};
+  if(CFG.types.has(k)){CFG.types.delete(k); ch.classList.remove("on");} else {CFG.types.add(k); ch.classList.add("on");}
+  ch.setAttribute("aria-pressed",CFG.types.has(k)); render();};
+$("#lvBtns").onclick=e=>{const b=e.target.closest(".lv"); if(!b) return; const l=+b.dataset.l;
+  CFG.levels.has(l)?CFG.levels.delete(l):CFG.levels.add(l); render();};
+$("#list").addEventListener("toggle",e=>{ if(e.target.id==="grp0") openSinRiesgo=e.target.open; },true);
+$("#list").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.classList.contains("item")) e.target.click(); });
 $("#btnCsv").onclick=()=>{
   const h=["Central","Empresa","Tipo","Potencia efectiva MW","Departamento","Provincia","Distrito","Nivel","Motivos","Latitud","Longitud","Consulta SENAMHI"];
   const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
@@ -496,7 +520,7 @@ $("#btnCsv").onclick=()=>{
   const blob=new Blob(["\ufeff"+h.map(q).join(",")+"\n"+rows.join("\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`riesgo_centrales_${new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}.csv`; a.click();
 };
-if(EMBED){ $("#btnNow").parentElement.style.display="none"; }
+if(EMBED){ $("#liveCtl").style.display="none"; }
 render(); loadAll();
 </script>
 </body>
