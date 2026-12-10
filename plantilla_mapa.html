@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoreo hidrológico de centrales del SEIN · SENAMHI</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --ink:#1b2733; --muted:#64748b; --line:#e2e8f0; --bg:#f6f8fa; --card:#fff;
+  --l0:#4f9d78; --l1:#e5b800; --l2:#f08a1c; --l3:#d62828; --brand:#0b5cad;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:Segoe UI,system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);font-size:13px}
+#app{display:flex;height:100%}
+#panel{width:390px;max-width:100%;background:var(--bg);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:1000;overflow:hidden}
+#map{flex:1;min-width:0;background:#dfe7ee}
+header{padding:12px 14px 10px;background:#0f2a43;color:#fff}
+header h1{margin:0;font-size:16px;line-height:1.25;font-weight:650}
+header small{display:block;font-weight:400;opacity:.75;font-size:11.5px;margin-top:2px}
+#scroll{overflow:auto;flex:1;padding:10px 12px 18px}
+#banner{display:none;margin:0 0 10px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.35}
+#banner.warn{display:block;background:#fff4d6;border:1px solid #f0d27a;color:#6b5200}
+#banner.err{display:block;background:#fde8e8;border:1px solid #f1a9a9;color:#7a1414}
+#banner code{background:rgba(0,0,0,.07);padding:1px 4px;border-radius:3px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;border-left-width:4px}
+.kpi b{display:block;font-size:20px;line-height:1.1}
+.kpi span{color:var(--muted);font-size:11.5px}
+.k3{border-left-color:var(--l3)}.k2{border-left-color:var(--l2)}.k1{border-left-color:var(--l1)}.k0{border-left-color:var(--brand)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
+.box h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.row label{color:var(--muted);min-width:78px}
+select,input[type=search],button{font:inherit;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
+input[type=search]{flex:1;min-width:120px}
+input[type=range]{flex:1}
+button{cursor:pointer}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button:disabled{opacity:.6;cursor:wait}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid #cbd5e1;border-radius:999px;padding:3px 9px;background:#fff;cursor:pointer;user-select:none;font-size:12px}
+.chip.on{background:#0f2a43;color:#fff;border-color:#0f2a43}
+.status{font-size:11.5px;color:var(--muted);line-height:1.5}
+.status i{font-style:normal;display:inline-block;width:14px}
+.ok{color:#237a4b}.bad{color:#b42318}
+.item{display:flex;gap:9px;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
+.item:hover{background:#eef4fa}
+.item .dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:3px;border:2px solid}
+.item .t{font-weight:600}
+.item .s{color:var(--muted);font-size:11.5px}
+.item .r{font-size:11.5px;margin-top:2px}
+.badge{display:inline-block;padding:1px 7px;border-radius:999px;color:#fff;font-size:11px;font-weight:600}
+.b0{background:var(--l0)}.b1{background:var(--l1);color:#3a2f00}.b2{background:var(--l2)}.b3{background:var(--l3)}
+details.box summary{cursor:pointer;font-weight:600}
+details.box p,details.box li{color:#334155;line-height:1.45;margin:6px 0}
+details.box ul{padding-left:18px;margin:6px 0}
+.legend{background:#fff;padding:8px 10px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.25);line-height:1.6;font-size:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.pop h4{margin:0 0 2px;font-size:14px}
+.pop .sub{color:var(--muted);margin-bottom:6px}
+.pop table{border-collapse:collapse;width:100%;margin:6px 0}
+.pop td{padding:2px 4px;border-bottom:1px solid #eef2f6;vertical-align:top}
+.pop td:first-child{color:var(--muted);white-space:nowrap}
+.pop ul{margin:4px 0 4px 16px;padding:0}
+.pop .fc{width:100%;text-align:center}
+.pop .fc td{border:1px solid #fff}
+.stn{width:13px;height:13px;transform:rotate(45deg);border:2px solid #475569;box-sizing:border-box}
+.res{width:12px;height:12px;border:2px solid #0b3a66;border-radius:2px;box-sizing:border-box}
+#toggle{display:none;position:fixed;top:10px;left:10px;z-index:1200;background:#0f2a43;color:#fff;border:0;padding:8px 11px}
+@media(max-width:820px){
+  #panel{position:fixed;inset:0 auto 0 0;width:92%;transform:translateX(-100%);transition:transform .2s}
+  #panel.open{transform:none}
+  #toggle{display:block}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <header>
+      <h1>Monitoreo hidrológico de centrales del SEIN<small>Caudales, pronóstico y avisos de lluvia del SENAMHI · actualización automática</small></h1>
+    </header>
+    <div id="scroll">
+      <div id="banner"></div>
+
+      <div class="kpis">
+        <div class="kpi k3"><b id="k3">–</b><span>centrales en nivel <b style="display:inline;font-size:inherit">crítico</b></span></div>
+        <div class="kpi k2"><b id="k2">–</b><span>centrales en <b style="display:inline;font-size:inherit">alerta</b></span></div>
+        <div class="kpi k1"><b id="k1">–</b><span>centrales en <b style="display:inline;font-size:inherit">vigilancia</b></span></div>
+        <div class="kpi k0"><b id="kmw">–</b><span>MW en alerta o crítico</span></div>
+      </div>
+
+      <div class="box">
+        <h3>Actualización</h3>
+        <div class="row">
+          <label>Cada</label>
+          <select id="every">
+            <option value="5">5 min</option><option value="10" selected>10 min</option>
+            <option value="30">30 min</option><option value="60">60 min</option>
+          </select>
+          <button class="primary" id="btnNow">Actualizar ahora</button>
+        </div>
+        <div class="status" id="status">Cargando…</div>
+      </div>
+
+      <div class="box">
+        <h3>Filtros</h3>
+        <div class="row"><label>Buscar</label><input type="search" id="q" placeholder="Central, empresa o departamento"></div>
+        <div class="row"><label>Nivel mínimo</label>
+          <select id="minLv">
+            <option value="0">Todas</option><option value="1">Vigilancia o más</option>
+            <option value="2">Alerta o más</option><option value="3">Solo crítico</option>
+          </select>
+        </div>
+        <div class="row"><label>Radio</label><input type="range" id="radius" min="10" max="100" step="5" value="40"><b id="radiusV">40 km</b></div>
+        <div class="chips" id="types"></div>
+      </div>
+
+      <div class="box" style="padding:4px 6px">
+        <div class="row" style="padding:4px 4px 0"><b id="listTitle">Centrales</b><span style="flex:1"></span><button id="btnCsv">Exportar CSV</button></div>
+        <div id="list"></div>
+      </div>
+
+      <details class="box">
+        <summary>Metodología y fuentes</summary>
+        <p>Cada central recibe el <b>nivel más alto</b> entre estos factores (se muestran como motivos en su ficha):</p>
+        <ul>
+          <li><b>Estación hidrológica cercana</b> en umbral amarillo, naranja o rojo (caudal o nivel actual). Radio ajustable; para hidroeléctricas también cuenta una estación del <b>mismo río</b> hasta 80 km.</li>
+          <li><b>Pronóstico de caudal a 5 días</b> que supere los umbrales de una estación cercana.</li>
+          <li><b>Aviso de lluvias intensas 24 h</b> cuyo polígono contenga la central (Nivel 1-2 → vigilancia, 3 → alerta, 4 → crítico).</li>
+          <li><b>Activación de quebradas</b> a menos de 2 km de la central (misma escala de niveles).</li>
+          <li>Anomalía de caudal ≥ 200 % en una estación del mismo río → vigilancia.</li>
+        </ul>
+        <p>Las centrales no hidroeléctricas usan la mitad del radio. Es un cribado de apoyo a la decisión: la cercanía no implica que la central esté aguas abajo o aguas arriba de la estación; confirmar con el hidrograma y el aviso oficial.</p>
+        <p>Fuentes: <a href="https://observatorio.senamhi.gob.pe/investigadores/agua/monitoreo-hidrologico" target="_blank" rel="noopener">Observatorio SENAMHI – Monitoreo hidrológico</a> (API de servicios), <a href="https://idesep.senamhi.gob.pe/portalidesep/" target="_blank" rel="noopener">IDESEP</a> (WMS/WFS de avisos y quebradas). Ubicación de centrales: shapefile Centrales_R del SEIN.</p>
+      </details>
+    </div>
+  </aside>
+  <div id="map"></div>
+</div>
+<button id="toggle" onclick="document.getElementById('panel').classList.toggle('open')">☰ Panel</button>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+/* ============ DATOS DE CENTRALES (shapefile Centrales_R) ============ */
+const CENTRALES = /*__CENTRALES__*/[];
+const BUILT_AT = "/*__BUILT__*/";
+/* Modo incrustado (Streamlit): datos ya descargados por la tarea automática. null = modo en vivo */
+const EMBED = /*__EMBED__*/null;
+
+/* ============ CONFIGURACIÓN ============ */
+const LV = [
+  {name:"Normal",     color:"#4f9d78"},
+  {name:"Vigilancia", color:"#e5b800"},
+  {name:"Alerta",     color:"#f08a1c"},
+  {name:"Crítico",    color:"#d62828"}
+];
+const ALERT_LV = {NORMAL:0, YELLOW:1, ORANGE:2, RED:3};
+const AVISO_LV = {"Nivel 1":1, "Nivel 2":1, "Nivel 3":2, "Nivel 4":3};   // ajustable
+const TYPES = {
+  HID:{name:"Hidroeléctrica", color:"#1f6feb"},
+  RER:{name:"Hidro RER",      color:"#0aa5a5"},
+  TER:{name:"Térmica",        color:"#6b5b53"},
+  SOL:{name:"Solar",          color:"#d49a00"},
+  EOL:{name:"Eólica",         color:"#7c4dff"},
+  BIO:{name:"Biomasa",        color:"#5a8f29"},
+  RES:{name:"Reserva",        color:"#888888"},
+  NUC:{name:"Nuclear",        color:"#c2185b"}
+};
+const CFG = {radius:40, riverRadius:80, quebradaKm:2, refreshMin:10, minLv:0, q:"", types:new Set(Object.keys(TYPES))};
+const qp = new URLSearchParams(location.search);
+
+const API_BASES = [];
+if (qp.get("api")) API_BASES.push(qp.get("api"));
+if (/^https?:$/.test(location.protocol)) API_BASES.push(location.origin + "/proxy/api/");
+API_BASES.push("https://servicios.senamhi.gob.pe/api/");
+const GEO_BASES = [];
+if (qp.get("geo")) GEO_BASES.push(qp.get("geo"));
+if (/^https?:$/.test(location.protocol)) GEO_BASES.push(location.origin + "/proxy/geoserver/");
+GEO_BASES.push("https://idesep.senamhi.gob.pe/geoserver/");
+
+const WFS_AVISO = "g_prono_pp_24h/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=g_prono_pp_24h:view_aviso24h&outputFormat=application/json";
+const WFS_QUEBR = "g_acti_quebrada/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=g_acti_quebrada:view_av_activ_qdra&outputFormat=application/json&propertyName=nivel,nombdep,nombprov,nombdist,geom";
+
+/* ============ UTILIDADES ============ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const fmt = (v,d=1) => (v==null||isNaN(v)||v<=-900) ? "s/d" : Number(v).toLocaleString("es-PE",{maximumFractionDigits:d});
+const norm = s => (s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9 ,\-\/]/g," ").replace(/\s+/g," ").trim();
+function hav(a,b,c,d){const R=6371,r=Math.PI/180,dl=(c-a)*r,dn=(d-b)*r;
+  const x=Math.sin(dl/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
+async function fetchJSON(url, ms=25000){
+  const ac=new AbortController(), t=setTimeout(()=>ac.abort(),ms);
+  try{const r=await fetch(url,{signal:ac.signal,cache:"no-store"}); if(!r.ok) throw new Error("HTTP "+r.status); return await r.json();}
+  finally{clearTimeout(t);}
+}
+let apiBase=null, geoBase=null;
+async function viaBases(bases, path, pref, ms){
+  const order = pref ? [pref, ...bases.filter(b=>b!==pref)] : bases;
+  let last;
+  for(const b of order){ try{ const j=await fetchJSON(b+path,ms); return {j,base:b}; }catch(e){ last=e; } }
+  throw last || new Error("sin conexión");
+}
+async function api(path){
+  const {j,base}=await viaBases(API_BASES,path,apiBase,25000); apiBase=base;
+  if(j && j.status===false) throw new Error(j.message||"error API");
+  return j.data;
+}
+async function geo(path,ms=60000){ const {j,base}=await viaBases(GEO_BASES,path,geoBase,ms); geoBase=base; return j; }
+
+/* ============ ESTADO ============ */
+const S = {stations:[], reservoirs:[], aviso:null, quebradas:null, widget:null, updatedAt:null, fetchedAt:null, src:{}, fromCache:false};
+let nextAt = 0, busy = false;
+
+/* ============ MAPA ============ */
+const map = L.map("map",{zoomControl:true, preferCanvas:true}).fitBounds([[-18.6,-81.6],[-0.2,-68.4]]);
+const bases = {
+  "Mapa claro": L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:18,attribution:"© OpenStreetMap, © CARTO"}),
+  "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}),
+  "Satélite": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:18,attribution:"Esri World Imagery"})
+};
+bases["Mapa claro"].addTo(map);
+function wms(ws,layer,opts={}){
+  return L.tileLayer.wms(`https://idesep.senamhi.gob.pe/geoserver/${ws}/wms`,
+    Object.assign({layers:layer,format:"image/png",transparent:true,version:"1.1.1",opacity:.65,attribution:"SENAMHI · IDESEP"},opts));
+}
+const wmsAviso = wms("g_prono_pp_24h","view_aviso24h",{opacity:.6});
+const wmsQuebr = wms("g_acti_quebrada","view_av_activ_qdra",{opacity:.8});
+const wmsPP24  = wms("g_prono_pp_24h","precip_smn0001",{opacity:.55});
+const wmsAnom  = wms("g_04_02","04_02_008_03_002_512_0000_00_00",{opacity:.55});
+const gCent = L.layerGroup(), gStn = L.layerGroup(), gRes = L.layerGroup();
+gCent.addTo(map); gStn.addTo(map); wmsAviso.addTo(map);
+L.control.layers(bases,{
+  "Centrales eléctricas": gCent,
+  "Estaciones hidrológicas": gStn,
+  "Embalses (% de llenado)": gRes,
+  "Aviso de lluvias intensas 24 h (SENAMHI)": wmsAviso,
+  "Activación de quebradas (SENAMHI)": wmsQuebr,
+  "Pronóstico de precipitación 24 h (SENAMHI)": wmsPP24,
+  "Anomalía de precipitación mensual (SENAMHI)": wmsAnom
+},{collapsed:false,position:"topright"}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+const lg=L.control({position:"bottomright"});
+lg.onAdd=()=>{const d=L.DomUtil.create("div","legend");
+  d.innerHTML="<b>Riesgo de la central</b><br>"+LV.map(l=>`<i style="background:${l.color}"></i>${l.name}`).join("<br>")+
+  "<br><b>Estación</b><br><i style='border-radius:0;transform:rotate(45deg) scale(.8);background:#fff;border:2px solid #475569'></i>Normal / color = umbral";
+  return d;};
+lg.addTo(map);
+
+/* ============ PREPARACIÓN DE CENTRALES ============ */
+CENTRALES.forEach((c,i)=>{
+  c.i=i; c.lvl=0; c.reasons=[];
+  c.tok = (c.t==="HID"||c.t==="RER") ? norm(c.rio).replace(/\bRIO\b|\bR\b/g," ").split(/[,\-\/]/).map(x=>x.trim()).filter(x=>x.length>=4) : [];
+  const col = (TYPES[c.t]||{}).color || "#555";
+  c.m = L.circleMarker([c.lat,c.lon],{radius:Math.min(14,5+Math.sqrt(Math.max(c.p,0))*0.45),color:col,weight:2,fillColor:LV[0].color,fillOpacity:.9});
+  c.m.bindPopup(()=>popCentral(c),{maxWidth:350});
+});
+
+/* ============ ESTACIONES / DATOS ============ */
+function level(v,th){ if(v==null||v<=-900||!th) return 0; if(th.red!=null&&v>=th.red) return 3; if(th.orange!=null&&v>=th.orange) return 2; if(th.yellow!=null&&v>=th.yellow) return 1; return 0; }
+
+function buildStations(sta, daily, fc){
+  const dBy = {}, dByName = {};
+  (daily||[]).forEach(d=>{dBy[d.stationId]=d; dByName[norm(d.station)]=d;});
+  const fBy = {}; (fc&&fc.stations||[]).forEach(f=>fBy[f.code]=f);
+  const dates = fc&&fc.dates||[];
+  return (sta||[]).filter(s=>s.latitude!=null&&s.longitude!=null).map(s=>{
+    const d = dBy[s.code] || dByName[norm(s.name)] || {};
+    const f = fBy[s.code];
+    let fcLv=0, fcDay=null, fcVal=null;
+    if(f&&f.thresholds) (f.values||[]).forEach((v,k)=>{const l=level(v,f.thresholds); if(l>fcLv||(l===fcLv&&l>0&&v>fcVal)){fcLv=l;fcDay=dates[k];fcVal=v;}});
+    return {code:s.code,name:s.name,lat:s.latitude,lon:s.longitude,zone:s.zoneName,
+      lvl:ALERT_LV[s.alertLevel]||0, color:s.alertColor, last:s.lastDate, variable:s.variableOption,
+      water:s.waterBody||d.waterBody||(f&&f.waterBody)||"", basin:d.basin||"", dep:d.department||"",
+      value:d.value, unit:d.unit||"m3/s", anomaly:d.anomaly, red:d.redThreshold,
+      riverTxt:norm((s.waterBody||d.waterBody||(f&&f.waterBody)||"")+" "+(d.basin||"")),
+      fc:f?{vals:f.values,th:f.thresholds,unit:f.unit,dates}:null, fcLv, fcDay, fcVal};
+  });
+}
+
+/* ============ GEOMETRÍA ============ */
+function ringHas(ring,x,y){let ins=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];
+  if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) ins=!ins;} return ins;}
+function polyHas(poly,x,y){ if(!ringHas(poly[0],x,y)) return false; for(let k=1;k<poly.length;k++) if(ringHas(poly[k],x,y)) return false; return true; }
+function geomHas(g,x,y){ if(!g) return false;
+  if(g.type==="Polygon") return polyHas(g.coordinates,x,y);
+  if(g.type==="MultiPolygon") return g.coordinates.some(p=>polyHas(p,x,y)); return false; }
+function bboxOf(g){let a=1e9,b=1e9,c=-1e9,d=-1e9;
+  const walk=r=>{ if(typeof r[0]==="number"){a=Math.min(a,r[0]);c=Math.max(c,r[0]);b=Math.min(b,r[1]);d=Math.max(d,r[1]);} else r.forEach(walk); };
+  walk(g.coordinates); return [a,b,c,d]; }
+function minVertexKm(g,lat,lon){let m=1e9; const walk=r=>{ if(typeof r[0]==="number"){const k=hav(lat,lon,r[1],r[0]); if(k<m)m=k;} else r.forEach(walk); }; walk(g.coordinates); return m; }
+function prepFC(fc){ if(!fc) return null; fc.features.forEach(f=>{ if(f.geometry) f._bb=bboxOf(f.geometry); }); return fc; }
+
+/* ============ EVALUACIÓN DE RIESGO ============ */
+function assess(c){
+  const hydro = c.t==="HID"||c.t==="RER";
+  const R = hydro ? CFG.radius : CFG.radius/2;
+  const out = []; c.near=null;
+  for(const s of S.stations){
+    const d = hav(c.lat,c.lon,s.lat,s.lon);
+    if(!c.near || d<c.near.d) c.near={s,d};
+    const same = c.tok.length && c.tok.some(t=>new RegExp("\\b"+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b").test(s.riverTxt));
+    if(!(d<=R || (same && d<=CFG.riverRadius))) continue;
+    const tag = `${esc(s.name)}${s.water?` (${esc(s.water)})`:""}, a ${fmt(d,0)} km${same?", mismo río":""}`;
+    if(s.lvl>0) out.push({lvl:s.lvl,kind:"Caudal actual",txt:`Estación ${tag}: nivel ${LV[s.lvl].name.toLowerCase()}${s.value>-900?` · ${fmt(s.value)} ${esc(s.unit)}`:""}`});
+    if(s.fcLv>0) out.push({lvl:s.fcLv,kind:"Pronóstico",txt:`Pronóstico en ${tag}: nivel ${LV[s.fcLv].name.toLowerCase()} el ${esc(s.fcDay)} (${fmt(s.fcVal)} ${esc((s.fc&&s.fc.unit)||s.unit)})`});
+    if(same && s.anomaly>=200) out.push({lvl:1,kind:"Anomalía",txt:`Caudal ${fmt(s.anomaly,0)} % sobre lo normal en ${tag}`});
+  }
+  if(EMBED){ const x=(EMBED.ext||{})[c.i]||{};
+    if(x.a) out.push({lvl:AVISO_LV[x.a]??1,kind:"Aviso",txt:`Dentro de aviso de lluvias intensas 24 h, ${esc(x.a)}`});
+    if(x.q) out.push({lvl:AVISO_LV[x.q.n]??1,kind:"Quebrada",txt:`Activación de quebradas (${esc(x.q.n)}) a ${fmt(x.q.km,1)} km · ${esc(x.q.d||"")}`});
+  }
+  if(!EMBED && S.aviso) for(const f of S.aviso.features){
+    if(f._bb && (c.lon<f._bb[0]||c.lon>f._bb[2]||c.lat<f._bb[1]||c.lat>f._bb[3])) continue;
+    if(geomHas(f.geometry,c.lon,c.lat)){ const l=AVISO_LV[f.properties.nivel]??1;
+      out.push({lvl:l,kind:"Aviso",txt:`Dentro de aviso de lluvias intensas 24 h, ${esc(f.properties.nivel)}`}); }
+  }
+  if(!EMBED && S.quebradas){ const pad=CFG.quebradaKm/100; let best=null;
+    for(const f of S.quebradas.features){ const b=f._bb; if(!b) continue;
+      if(c.lon<b[0]-pad||c.lon>b[2]+pad||c.lat<b[1]-pad||c.lat>b[3]+pad) continue;
+      const km = geomHas(f.geometry,c.lon,c.lat)?0:minVertexKm(f.geometry,c.lat,c.lon);
+      if(km<=CFG.quebradaKm){ const l=AVISO_LV[f.properties.nivel]??1; if(!best||l>best.l||(l===best.l&&km<best.km)) best={l,km,p:f.properties}; } }
+    if(best) out.push({lvl:best.l,kind:"Quebrada",txt:`Activación de quebradas (${esc(best.p.nivel)}) a ${fmt(best.km,1)} km · ${esc(best.p.nombdist||"")}`});
+  }
+  out.sort((a,b)=>b.lvl-a.lvl);
+  c.reasons=out; c.lvl=out.length?out[0].lvl:0;
+}
+function assessAll(){ CENTRALES.forEach(assess); }
+
+/* ============ RENDER ============ */
+const passes = c => CFG.types.has(c.t) && c.lvl>=CFG.minLv &&
+  (!CFG.q || norm([c.n,c.e,c.dep,c.prov,c.dist].join(" ")).includes(norm(CFG.q)));
+
+function render(){
+  // centrales
+  gCent.clearLayers();
+  CENTRALES.forEach(c=>{ c.m.setStyle({fillColor:LV[c.lvl].color, weight:c.lvl>0?3:2}); if(passes(c)) gCent.addLayer(c.m); });
+  // estaciones
+  gStn.clearLayers();
+  S.stations.forEach(s=>{
+    const fill = s.lvl>0 ? s.color : "#ffffff";
+    const ic = L.divIcon({className:"",iconSize:[13,13],html:`<div class="stn" style="background:${fill};${s.lvl>0?"border-color:#222;":""}"></div>`});
+    L.marker([s.lat,s.lon],{icon:ic,zIndexOffset:s.lvl*100}).bindPopup(()=>popStation(s),{maxWidth:360}).addTo(gStn);
+  });
+  // embalses
+  gRes.clearLayers();
+  S.reservoirs.forEach(r=>{
+    const ic=L.divIcon({className:"",iconSize:[12,12],html:`<div class="res" style="background:${esc((r.category||{}).color||"#9ab")}"></div>`});
+    L.marker([r.latitude,r.longitude],{icon:ic}).bindPopup(`<div class="pop"><h4>Embalse ${esc(r.name)}</h4><div class="sub">${esc(r.sector||"")} · ${esc(r.date||"")}</div><b>${fmt(r.percentage,1)} %</b> de llenado</div>`).addTo(gRes);
+  });
+  // KPIs
+  const cnt=[0,0,0,0]; let mw=0; CENTRALES.forEach(c=>{cnt[c.lvl]++; if(c.lvl>=2) mw+=c.p;});
+  $("#k3").textContent=cnt[3]; $("#k2").textContent=cnt[2]; $("#k1").textContent=cnt[1]; $("#kmw").textContent=fmt(mw,0);
+  renderList(); renderStatus();
+}
+function renderList(){
+  const arr = CENTRALES.filter(passes).sort((a,b)=>b.lvl-a.lvl||b.p-a.p);
+  $("#listTitle").textContent = `Centrales (${arr.length})`;
+  $("#list").innerHTML = arr.slice(0,300).map(c=>`
+    <div class="item" data-i="${c.i}">
+      <div class="dot" style="background:${LV[c.lvl].color};border-color:${(TYPES[c.t]||{}).color}"></div>
+      <div style="flex:1;min-width:0">
+        <div class="t">${esc(c.n)} <span class="badge b${c.lvl}">${LV[c.lvl].name}</span></div>
+        <div class="s">${esc((TYPES[c.t]||{}).name)} · ${fmt(c.p,1)} MW · ${esc(c.dep)}</div>
+        ${c.reasons[0]?`<div class="r">${c.reasons[0].txt}</div>`:""}
+      </div></div>`).join("") || `<div class="s" style="padding:10px">Sin centrales con estos filtros.</div>`;
+}
+function renderStatus(){
+  const ok = k => S.src[k]===true ? `<i class="ok">✓</i>` : `<i class="bad">✗</i>`;
+  const t = d => d ? `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` : "–";
+  $("#status").innerHTML =
+    `Dato SENAMHI: <b>${esc(S.updatedAt||"–")}</b> · consultado ${t(S.fetchedAt)}${S.fromCache?" (caché)":""}<br>
+     ${ok("sta")}estaciones ${ok("daily")}caudales ${ok("fc")}pronóstico ${ok("res")}embalses<br>
+     ${ok("aviso")}aviso 24 h ${ok("qdr")}quebradas${EMBED?"":` ·
+     próxima en <b id="cd">–</b>`}`;
+}
+function tick(){ if(EMBED) return; const el=$("#cd"); if(!el) return; const s=Math.max(0,Math.round((nextAt-Date.now())/1000)); el.textContent=`${Math.floor(s/60)}:${pad(s%60)}`;
+  if(Date.now()>=nextAt && !busy) loadAll(); }
+setInterval(tick,1000);
+
+/* ============ POPUPS ============ */
+function popCentral(c){
+  const T=TYPES[c.t]||{name:c.t};
+  const rows=[["Potencia efectiva",`${fmt(c.p,1)} MW`],["Potencia instalada",`${fmt(c.pi,1)} MW`],
+    ["Ubicación",[c.dep,c.prov,c.dist].filter(Boolean).map(esc).join(" / ")],
+    ["Altitud",c.alt?`${fmt(c.alt,0)} msnm`:""],["Fuente",esc(c.fte)],["Río / fuente hídrica",esc(c.rio)],
+    ["Represa",esc(c.rep)],["Caudal de diseño",c.q?`${fmt(c.q,1)} m³/s`:""],["Salto",c.salto?`${fmt(c.salto,1)} m`:""],
+    ["Puesta en operación",esc(c.op)]].filter(r=>r[1]);
+  return `<div class="pop"><h4>${esc(c.n)}</h4><div class="sub">${esc(T.name)} · ${esc(c.e)}</div>
+    <span class="badge b${c.lvl}">${LV[c.lvl].name}</span>
+    ${c.reasons.length?`<ul>${c.reasons.slice(0,8).map(r=>`<li><b>${r.kind}:</b> ${r.txt}</li>`).join("")}</ul>`:
+      `<div class="sub" style="margin-top:6px">Sin factores de riesgo con los datos actuales.</div>`}
+    ${c.near?`<div class="sub">Estación más cercana: ${esc(c.near.s.name)} a ${fmt(c.near.d,0)} km (${LV[c.near.s.lvl].name.toLowerCase()})</div>`:""}
+    <table>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table></div>`;
+}
+function popStation(s){
+  let fc="";
+  if(s.fc&&s.fc.th){ fc=`<div class="sub" style="margin-top:6px">Pronóstico (${esc(s.fc.unit||s.unit)})</div><table class="fc"><tr>${s.fc.dates.map(d=>`<td>${esc(d.slice(5))}</td>`).join("")}</tr><tr>${
+    s.fc.vals.map(v=>{const l=level(v,s.fc.th);return `<td style="background:${l?LV[l].color:"#eef2f6"};color:${l===1?"#3a2f00":l?"#fff":"inherit"}">${fmt(v,0)}</td>`;}).join("")}</tr></table>
+    <div class="sub">Umbrales: amarillo ${fmt(s.fc.th.yellow,0)} · naranja ${fmt(s.fc.th.orange,0)} · rojo ${fmt(s.fc.th.red,0)}</div>`; }
+  return `<div class="pop"><h4>${esc(s.name)}</h4><div class="sub">${esc(s.water||"")}${s.basin?" · "+esc(s.basin):""}${s.dep?" · "+esc(s.dep):""}</div>
+    <span class="badge b${s.lvl}">${LV[s.lvl].name}</span>
+    <table><tr><td>${s.variable==="LEVEL"?"Nivel / valor":"Caudal"}</td><td>${fmt(s.value)} ${esc(s.unit)}</td></tr>
+    <tr><td>Anomalía</td><td>${fmt(s.anomaly,0)} %</td></tr>
+    <tr><td>Umbral rojo</td><td>${fmt(s.red)}</td></tr>
+    <tr><td>Última lectura</td><td>${esc((s.last||"").replace("T"," ").slice(0,16))}</td></tr>
+    <tr><td>Código</td><td>${esc(s.code)} · ${esc(s.zone||"")}</td></tr></table>${fc}</div>`;
+}
+
+/* ============ CARGA ============ */
+function banner(kind,html){ const b=$("#banner"); b.className=kind||""; b.innerHTML=html||""; if(!kind) b.style.display="none"; else b.style.display="block"; }
+function pickDaily(wid){
+  const base = wid && wid.updatedAt ? new Date(wid.updatedAt) : new Date();
+  return [0,1,2].map(h=>{const d=new Date(base.getTime()-h*3600e3);
+    return `hydrology/reports/daily?date=${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}&time=${pad(d.getHours())}:00`;});
+}
+function loadEmbedded(){
+  const E=EMBED;
+  S.src=Object.assign({},E.estado||{}); S.fromCache=false;
+  S.updatedAt=(E.actualizado||"").replace("T"," ").slice(0,16);
+  S.fetchedAt=E.generado?new Date(E.generado):null;
+  S.stations=buildStations(E.estaciones,E.diario,E.pronostico);
+  S.reservoirs=(E.embalses||[]).filter(r=>r.latitude!=null);
+  assessAll(); render();
+  const age=E.actualizado?(Date.now()-new Date(E.actualizado).getTime())/3600e3:0;
+  if(age>4) banner("warn",`Los datos del SENAMHI tienen más de ${Math.round(age)} h de antigüedad (${esc(S.updatedAt)}). Revise la tarea automática de actualización en GitHub.`);
+  else banner("");
+}
+async function loadAll(){
+  if(EMBED) return loadEmbedded();
+  if(busy) return; busy=true; $("#btnNow").disabled=true;
+  const src={}; let wid=null, sta=null, daily=null, fc=null, rsv=null, avi=null;
+  const settle = async (k,p)=>{ try{ const v=await p; src[k]=true; return v; }catch(e){ src[k]=false; console.warn(k,e); return null; } };
+  [wid, sta, fc, rsv] = await Promise.all([
+    settle("wid",api("hydrology/widgets/monitoring")), settle("sta",api("hydrology/stations?product=MONITORING")),
+    settle("fc",api("hydrology/forecasts")), settle("res",api("hydrology/reservoirs"))]);
+  for(const p of pickDaily(wid)){ daily = await settle("daily",api(p)); if(daily&&daily.length) break; }
+  avi = await settle("aviso",geo(WFS_AVISO));
+  let cached=false;
+  if(!sta){ try{ const c=JSON.parse(localStorage.getItem("mh_cache")||"null"); if(c){ ({wid,sta,daily,fc,rsv,avi}=c); cached=true; S.fetchedAt=new Date(c.ts); } }catch(e){} }
+  if(sta){
+    if(!cached){ S.fetchedAt=new Date(); try{ localStorage.setItem("mh_cache",JSON.stringify({ts:Date.now(),wid,sta,daily,fc,rsv,avi})); }catch(e){} }
+    S.fromCache=cached; S.src=Object.assign({qdr:S.src.qdr},src); S.widget=wid;
+    S.updatedAt = wid&&wid.updatedAt ? wid.updatedAt.replace("T"," ").slice(0,16) : "";
+    S.stations = buildStations(sta,daily,fc);
+    if(!cached) await Promise.all(S.stations.filter(x=>x.lvl>0&&!x.water).map(async x=>{   // completa el río de estaciones en alerta
+      try{ const d=await api("hydrology/stations/"+encodeURIComponent(x.code)); x.water=d.waterBody||""; x.riverTxt=norm(x.water+" "+x.basin); }catch(e){} }));
+    S.reservoirs=(rsv||[]).filter(r=>r.latitude!=null);
+    S.aviso = prepFC(avi);
+    assessAll(); render();
+    if(cached) banner("warn",`No hay conexión con el SENAMHI. Mostrando datos guardados de <b>${esc(S.fetchedAt.toLocaleString("es-PE"))}</b>. Se reintentará automáticamente.`);
+    else if(!daily) banner("warn","No se pudo leer el reporte diario de caudales; se usan solo niveles de alerta y pronóstico.");
+    else banner("");
+  } else {
+    S.src=Object.assign({qdr:S.src.qdr},src); renderStatus();
+    const file = location.protocol==="file:";
+    banner("err", file
+      ? `No se pueden leer los datos en línea desde un archivo abierto directamente (el SENAMHI no permite CORS). Ejecute <code>INICIAR_MAPA.bat</code> (o <code>python servidor_monitoreo.py</code>) y abra <code>http://localhost:8765</code>.`
+      : `No se pudo conectar con el SENAMHI. Verifique su conexión; se reintentará automáticamente.`);
+  }
+  nextAt = Date.now()+CFG.refreshMin*60e3; busy=false; $("#btnNow").disabled=false; tick();
+  if(sta && (!S.quebradas || Date.now()-(S.qAt||0)>30*60e3)) loadQuebradas();
+}
+async function loadQuebradas(){
+  try{
+    let j; try{ j=await geo(WFS_QUEBR,90000); } catch(e){ j=await geo(WFS_QUEBR.replace("&propertyName=nivel,nombdep,nombprov,nombdist,geom",""),90000); }
+    S.quebradas=prepFC(j); S.qAt=Date.now(); S.src.qdr=true;
+  }catch(e){ console.warn("quebradas",e); S.src.qdr=false; }
+  assessAll(); render();
+}
+
+/* ============ EVENTOS UI ============ */
+$("#btnNow").onclick=()=>loadAll();
+$("#every").onchange=e=>{CFG.refreshMin=+e.target.value; nextAt=Date.now()+CFG.refreshMin*60e3;};
+$("#minLv").onchange=e=>{CFG.minLv=+e.target.value; render();};
+$("#q").oninput=e=>{CFG.q=e.target.value; render();};
+$("#radius").oninput=e=>{CFG.radius=+e.target.value; $("#radiusV").textContent=CFG.radius+" km";};
+$("#radius").onchange=()=>{assessAll(); render();};
+$("#list").onclick=e=>{const it=e.target.closest(".item"); if(!it) return; const c=CENTRALES[+it.dataset.i];
+  if(!gCent.hasLayer(c.m)) gCent.addLayer(c.m); map.setView([c.lat,c.lon],Math.max(map.getZoom(),9)); c.m.openPopup();
+  $("#panel").classList.remove("open");};
+$("#types").innerHTML=Object.entries(TYPES).filter(([k])=>CENTRALES.some(c=>c.t===k)).map(([k,v])=>
+  `<span class="chip on" data-k="${k}" style="border-color:${v.color}">${v.name}</span>`).join("");
+$("#types").onclick=e=>{const ch=e.target.closest(".chip"); if(!ch) return; const k=ch.dataset.k;
+  if(CFG.types.has(k)){CFG.types.delete(k); ch.classList.remove("on");} else {CFG.types.add(k); ch.classList.add("on");} render();};
+$("#btnCsv").onclick=()=>{
+  const h=["Central","Empresa","Tipo","Potencia efectiva MW","Departamento","Provincia","Distrito","Nivel","Motivos","Latitud","Longitud","Consulta SENAMHI"];
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const rows=CENTRALES.filter(passes).sort((a,b)=>b.lvl-a.lvl||b.p-a.p).map(c=>[c.n,c.e,(TYPES[c.t]||{}).name,c.p,c.dep,c.prov,c.dist,LV[c.lvl].name,
+    c.reasons.map(r=>r.kind+": "+r.txt.replace(/<[^>]+>/g,"")).join(" | "),c.lat,c.lon,S.updatedAt].map(q).join(","));
+  const blob=new Blob(["\ufeff"+h.map(q).join(",")+"\n"+rows.join("\n")],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`riesgo_centrales_${new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}.csv`; a.click();
+};
+if(EMBED){ $("#btnNow").parentElement.style.display="none"; }
+render(); loadAll();
+</script>
+</body>
+</html>
