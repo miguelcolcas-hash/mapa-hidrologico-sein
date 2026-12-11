@@ -141,12 +141,13 @@ header p{margin:3px 0 0;font-size:12px;opacity:.72;line-height:1.35}
         <ul>
           <li><b>Caudal actual:</b> una estación a menos de 40 km (o del mismo río, hasta 80 km) está en umbral amarillo, naranja o rojo. Las centrales que no son hidroeléctricas usan 20 km.</li>
           <li><b>Pronóstico de caudal:</b> en los próximos 5 días una de esas estaciones supera sus umbrales.</li>
+          <li><b>Lluvia a muy corto plazo:</b> la central está dentro de un polígono de lluvia moderada (vigilancia), fuerte (alerta) o extrema (crítico), ahora o en el pronóstico a 1 h y 2 h. El SENAMHI lo emite cada 10 minutos; si el dato tiene más de 45 minutos no se usa.</li>
           <li><b>Aviso de lluvias 24 h:</b> la central está dentro de un aviso. Nivel 1 (blanco) no cuenta; 2 amarillo es vigilancia, 3 naranja es alerta y 4 rojo es crítico.</li>
           <li><b>Quebradas activadas:</b> hay una a menos de 2 km, con la misma escala de niveles.</li>
           <li><b>Anomalía de caudal:</b> 200 % o más sobre lo normal en una estación del mismo río cuenta como vigilancia.</li>
         </ul>
         <p>Es un filtro de apoyo. Estar cerca de una estación no significa estar aguas arriba o abajo de ella: confirme con el hidrograma y el aviso oficial.</p>
-        <p>Fuentes: <a href="https://observatorio.senamhi.gob.pe/investigadores/agua/monitoreo-hidrologico" target="_blank" rel="noopener">Observatorio SENAMHI</a> e <a href="https://idesep.senamhi.gob.pe/portalidesep/" target="_blank" rel="noopener">IDESEP</a>. La ubicación de las centrales viene del shapefile Centrales_R del SEIN.</p>
+        <p>Fuentes: <a href="https://observatorio.senamhi.gob.pe/investigadores/agua/monitoreo-hidrologico" target="_blank" rel="noopener">Observatorio SENAMHI</a> e <a href="https://idesep.senamhi.gob.pe/portalidesep/" target="_blank" rel="noopener">IDESEP</a>. Las centrales y sus potencias (efectiva e instalada) vienen del Reporte del Parque Generador del SEIN 2026. La ubicación viene del shapefile Centrales_R, de la capa de hidroeléctricas ISPI del SENAMHI y, para algunas térmicas, de OpenStreetMap y Global Energy Monitor; las marcadas como aproximadas en su ficha están en el centro del distrito o en el complejo vecino.</p>
       </details>
     </div>
   </aside>
@@ -183,6 +184,9 @@ const TYPES = {
   RES:{name:"Reserva",        color:"#888888"},
   NUC:{name:"Nuclear",        color:"#c2185b"}
 };
+// Lluvia a muy corto plazo (SENAMHI): 1 moderada, 2 fuerte, 3 extrema. Se emite cada 10 minutos.
+const NC = {name:{1:"moderada",2:"fuerte",3:"extrema"}, fill:{1:"#ffe600",2:"#ff9800",3:"#e60000"}, line:{1:"#a89300",2:"#b86800",3:"#7a0000"},
+  keys:[["actual","currentConditions","Ahora","ahora"],["h1","oneHourForecast","+1 h","en 1 h"],["h2","twoHourForecast","+2 h","en 2 h"]], staleMin:45};
 const CFG = {radius:40, riverRadius:80, quebradaKm:2, refreshMin:10, q:"", levels:new Set([0,1,2,3]), types:new Set(Object.keys(TYPES))};
 const LBL = ["sin riesgo","vigilancia","alerta","crítico"];
 let openSinRiesgo = false;
@@ -198,6 +202,7 @@ if (/^https?:$/.test(location.protocol)) GEO_BASES.push(location.origin + "/prox
 GEO_BASES.push("https://idesep.senamhi.gob.pe/geoserver/");
 
 const WFS_AVISO = "g_prono_pp_24h/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=g_prono_pp_24h:view_aviso24h&outputFormat=application/json";
+const WFS_NC = f => "g_nowcasting/ows?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326&typeNames=g_nowcasting:view_nowcasting&cql_filter="+encodeURIComponent("nivel>=1")+"&viewparams="+encodeURIComponent("fichero:"+f);
 const WFS_QUEBR = "g_acti_quebrada/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=g_acti_quebrada:view_av_activ_qdra&outputFormat=application/json&propertyName=nivel,nombdep,nombprov,nombdist,geom";
 
 /* ============ UTILIDADES ============ */
@@ -228,7 +233,7 @@ async function api(path){
 async function geo(path,ms=60000){ const {j,base}=await viaBases(GEO_BASES,path,geoBase,ms); geoBase=base; return j; }
 
 /* ============ ESTADO ============ */
-const S = {stations:[], reservoirs:[], aviso:null, quebradas:null, widget:null, updatedAt:null, fetchedAt:null, src:{}, fromCache:false};
+const S = {stations:[], reservoirs:[], aviso:null, quebradas:null, nc:null, widget:null, updatedAt:null, fetchedAt:null, src:{}, fromCache:false};
 let nextAt = 0, busy = false;
 
 /* ============ MAPA ============ */
@@ -246,18 +251,30 @@ function wms(ws,layer,opts={}){
 const wmsAviso = wms("g_prono_pp_24h","view_aviso24h",{opacity:.6});
 const wmsQuebr = wms("g_acti_quebrada","view_av_activ_qdra",{opacity:.8});
 const gCent = L.layerGroup(), gStn = L.layerGroup(), gRes = L.layerGroup();
-gCent.addTo(map); wmsAviso.addTo(map);      // estaciones y demás capas quedan desactivadas por defecto
-L.control.layers(bases,{
-  "Centrales eléctricas": gCent,
-  "Estaciones hidrológicas": gStn,
-  "Embalses (% de llenado)": gRes,
-  "Aviso de lluvias intensas 24 h (SENAMHI)": wmsAviso,
-  "Activación de quebradas (SENAMHI)": wmsQuebr
-},{collapsed:false,position:"topright"}).addTo(map);
+const gNc = {actual:L.layerGroup(), h1:L.layerGroup(), h2:L.layerGroup()};
+map.createPane("nc").style.zIndex = 390;      // polígonos de lluvia por debajo de las centrales
+gCent.addTo(map); wmsAviso.addTo(map); gNc.actual.addTo(map);     // estaciones y demás capas quedan desactivadas por defecto
+let layersCtl=null;
+function hhmm(iso){ const m=/T(\d{2}:\d{2})/.exec(iso||""); return m?m[1]:""; }
+function buildLayersCtl(){
+  const lab=(i)=>{ const p=S.nc&&S.nc.prod&&S.nc.prod.find(x=>x.k===NC.keys[i][0]); const h=p&&hhmm(p.valido);
+    return `Lluvia a muy corto plazo · ${["ahora","+1 hora","+2 horas"][i]}${h?` (${h})`:""}`; };
+  if(layersCtl) layersCtl.remove();
+  layersCtl = L.control.layers(bases,{
+    "Centrales eléctricas": gCent,
+    [lab(0)]: gNc.actual, [lab(1)]: gNc.h1, [lab(2)]: gNc.h2,
+    "Aviso de lluvias intensas 24 h (SENAMHI)": wmsAviso,
+    "Activación de quebradas (SENAMHI)": wmsQuebr,
+    "Estaciones hidrológicas": gStn,
+    "Embalses (% de llenado)": gRes
+  },{collapsed:false,position:"topright"}).addTo(map);
+}
+buildLayersCtl();
 L.control.scale({imperial:false}).addTo(map);
 const lg=L.control({position:"bottomright"});
 lg.onAdd=()=>{const d=L.DomUtil.create("div","legend");
   d.innerHTML="<b>Riesgo de la central</b><br>"+LV.map(l=>`<i style="background:${l.color}"></i>${l.name}`).join("<br>")+
+  "<br><b>Lluvia a muy corto plazo</b><br>"+[1,2,3].map(n=>`<i style="border-radius:2px;background:${NC.fill[n]};border:1px solid ${NC.line[n]}"></i>${NC.name[n][0].toUpperCase()+NC.name[n].slice(1)}`).join("<br>")+
   "<br><b>Aviso de lluvia 24 h (SENAMHI)</b><br>"+[["#ffffff","Nivel 1 · sin riesgo"],["#FFFF05","Nivel 2"],["#FEAE31","Nivel 3"],["#FB0505","Nivel 4"]].map(a=>`<i style="border-radius:2px;background:${a[0]};border:1px solid #888"></i>${a[1]}`).join("<br>");
   return d;};
 lg.addTo(map);
@@ -266,6 +283,7 @@ lg.addTo(map);
 CENTRALES.forEach((c,i)=>{
   c.i=i; c.lvl=0; c.reasons=[];
   c.tok = (c.t==="HID"||c.t==="RER") ? norm(c.rio).replace(/\bRIO\b|\bR\b/g," ").split(/[,\-\/]/).map(x=>x.trim()).filter(x=>x.length>=4) : [];
+  c.key = c.rn || c.n;
   const col = (TYPES[c.t]||{}).color || "#555";
   c.m = L.circleMarker([c.lat,c.lon],{radius:Math.min(14,5+Math.sqrt(Math.max(c.p,0))*0.45),color:col,weight:2,fillColor:LV[0].color,fillOpacity:.9});
   c.m.bindPopup(()=>popCentral(c),{maxWidth:350});
@@ -322,10 +340,15 @@ function assess(c){
     if(s.fcLv>0) out.push({lvl:s.fcLv,kind:"Pronóstico",txt:`Pronóstico en ${tag}: nivel ${LV[s.fcLv].name.toLowerCase()} el ${esc(s.fcDay)} (${fmt(s.fcVal)} ${esc((s.fc&&s.fc.unit)||s.unit)})`});
     if(same && s.anomaly>=200) out.push({lvl:1,kind:"Anomalía",txt:`Caudal ${fmt(s.anomaly,0)} % sobre lo normal en ${tag}`});
   }
-  if(EMBED){ const x=(EMBED.ext||{})[c.i]||{};
+  if(EMBED){ const x=(EMBED.ext||{})[c.key]||{};
+    if(x.n && !ncStale()) x.n.forEach((n,i)=>{ if(n>0) out.push(ncReason(i,n,null,x.m&&x.m[i])); });
     if(x.a && (AVISO_LV[x.a]??1)>0) out.push({lvl:AVISO_LV[x.a]??1,kind:"Aviso",txt:`Dentro de aviso de lluvias intensas 24 h, ${esc(x.a)}`});
     if(x.q && (AVISO_LV[x.q.n]??1)>0) out.push({lvl:AVISO_LV[x.q.n]??1,kind:"Quebrada",txt:`Activación de quebradas (${esc(x.q.n)}) a ${fmt(x.q.km,1)} km · ${esc(x.q.d||"")}`});
   }
+  if(!EMBED && S.nc && !ncStale()) NC.keys.forEach(([k],i)=>{ let best=null;
+    for(const f of (S.nc.poly[k]||[])){ const b=f._bb; if(b&&(c.lon<b[0]||c.lon>b[2]||c.lat<b[1]||c.lat>b[3])) continue;
+      if((!best||f.n>best.n) && geomHas(f.g,c.lon,c.lat)) best=f; }
+    if(best) out.push(ncReason(i,best.n,best.a,best.b)); });
   if(!EMBED && S.aviso) for(const f of S.aviso.features){
     if(f._bb && (c.lon<f._bb[0]||c.lon>f._bb[2]||c.lat<f._bb[1]||c.lat>f._bb[3])) continue;
     if(geomHas(f.geometry,c.lon,c.lat)){ const l=AVISO_LV[f.properties.nivel]??1;
@@ -340,6 +363,25 @@ function assess(c){
   }
   out.sort((a,b)=>b.lvl-a.lvl);
   c.reasons=out; c.lvl=out.length?out[0].lvl:0;
+}
+function ncStale(){ const e=S.nc&&S.nc.emision; return !e || (Date.now()-new Date(e).getTime())>NC.staleMin*60e3; }
+function ncReason(i,n,mn,mx){
+  const p=S.nc&&S.nc.prod&&S.nc.prod.find(x=>x.k===NC.keys[i][0]), h=p?hhmm(p.valido):"";
+  const mm = mx!=null ? ` · hasta ${fmt(mx,0)} mm` : "";
+  return {lvl:n, kind:i===0?"Lluvia ahora":"Pronóstico de lluvia",
+    txt:i===0?`Lluvia ${NC.name[n]} sobre la central${h?` (${h})`:""}${mm}`:`Lluvia ${NC.name[n]} prevista ${NC.keys[i][3]}${h?` (${h})`:""}${mm}`};
+}
+function drawNc(){
+  NC.keys.forEach(([k],i)=>{
+    const g=gNc[k]; g.clearLayers();
+    const p=S.nc&&S.nc.prod&&S.nc.prod.find(x=>x.k===k), h=p?hhmm(p.valido):"";
+    ((S.nc&&S.nc.poly&&S.nc.poly[k])||[]).slice().sort((a,b)=>a.n-b.n).forEach(f=>{
+      const mm = f.b!=null ? `${f.a!=null&&f.a!==f.b?fmt(f.a,0)+"–":""}${fmt(f.b,0)} mm` : "";
+      L.geoJSON({type:"Feature",geometry:f.g,properties:{}},{pane:"nc",style:{color:NC.line[f.n],weight:1,opacity:.9,fillColor:NC.fill[f.n],fillOpacity:.5}})
+        .bindPopup(`<div class="pop"><h4>Lluvia ${NC.name[f.n]}</h4><div class="sub">${["Ahora","Pronóstico a 1 hora","Pronóstico a 2 horas"][i]}${h?`, válido a las ${h}`:""}</div>${mm?`<b>${mm}</b>`:""}</div>`).addTo(g);
+    });
+  });
+  buildLayersCtl();
 }
 function assessAll(){ CENTRALES.forEach(assess); }
 
@@ -390,11 +432,12 @@ function renderList(){
   $("#list").innerHTML = html || `<p class="empty">Ninguna central coincide con los filtros. Active otro nivel o tipo, o borre la búsqueda.</p>`;
 }
 function renderStatus(){
-  const keys=[["sta","estaciones"],["daily","caudales"],["fc","pronóstico"],["res","embalses"],["aviso","aviso de lluvia"],["qdr","quebradas"]];
+  const keys=[["sta","estaciones"],["daily","caudales"],["fc","pronóstico"],["res","embalses"],["aviso","aviso de lluvia"],["qdr","quebradas"],["nc","lluvia a muy corto plazo"]];
   const fallan=keys.filter(k=>S.src[k[0]]===false).map(k=>k[1]);
   $("#status").innerHTML = `<span class="dot ${fallan.length?"warnd":"okd"}"></span>Datos del SENAMHI de las ${esc((S.updatedAt||"–").slice(-5))} del ${esc((S.updatedAt||"").slice(8,10))}/${esc((S.updatedAt||"").slice(5,7))}`
     + (S.fromCache?" (guardados)":"")
     + (fallan.length?`. Sin datos de: ${fallan.join(", ")}.`:".")
+    + (S.nc&&S.nc.emision?` Lluvia a muy corto plazo de las ${esc(hhmm(S.nc.emision))}${ncStale()?" (desactualizada, no se usa para el riesgo)":""}.`:"")
     + (EMBED?"":` Próxima actualización en <b id="cd">–</b>.`);
 }
 function tick(){ if(EMBED) return; const el=$("#cd"); if(!el) return; const s=Math.max(0,Math.round((nextAt-Date.now())/1000)); el.textContent=`${Math.floor(s/60)}:${pad(s%60)}`;
@@ -404,12 +447,13 @@ setInterval(tick,1000);
 /* ============ POPUPS ============ */
 function popCentral(c){
   const T=TYPES[c.t]||{name:c.t};
-  const rows=[["Potencia efectiva",`${fmt(c.p,1)} MW`],["Potencia instalada",`${fmt(c.pi,1)} MW`],
-    ["Ubicación",[c.dep,c.prov,c.dist].filter(Boolean).map(esc).join(" / ")],
+  const rows=[["Potencia efectiva",`${fmt(c.p,2)} MW`],["Potencia instalada",c.pi!=null?`${fmt(c.pi,2)} MW`:"s/d (el reporte no la indica)"],
+    ["Unidades",c.nu?String(c.nu):""],
+    ["Ubicación",[c.dep,c.prov,c.dist].filter(Boolean).map(esc).join(" / ")+(c.aprox?" <i>(ubicación aproximada)</i>":"")],
     ["Altitud",c.alt?`${fmt(c.alt,0)} msnm`:""],["Fuente",esc(c.fte)],["Río / fuente hídrica",esc(c.rio)],
     ["Represa",esc(c.rep)],["Caudal de diseño",c.q?`${fmt(c.q,1)} m³/s`:""],["Salto",c.salto?`${fmt(c.salto,1)} m`:""],
     ["Puesta en operación",esc(c.op)]].filter(r=>r[1]);
-  return `<div class="pop"><h4>${esc(c.n)}</h4><div class="sub">${esc(T.name)} · ${esc(c.e)}</div>
+  return `<div class="pop"><h4>${esc(c.n)}</h4><div class="sub">${esc(T.name)}${c.e?" · "+esc(c.e):""}${c.rn?` · ${esc(c.rn)}`:""}</div>
     <span class="badge b${c.lvl}">${LV[c.lvl].name}</span>
     ${c.reasons.length?`<ul>${c.reasons.slice(0,8).map(r=>`<li><b>${r.kind}:</b> ${r.txt}</li>`).join("")}</ul>`:
       `<div class="sub" style="margin-top:6px">Sin factores de riesgo con los datos actuales.</div>`}
@@ -444,10 +488,22 @@ function loadEmbedded(){
   S.fetchedAt=E.generado?new Date(E.generado):null;
   S.stations=buildStations(E.estaciones,E.diario,E.pronostico);
   S.reservoirs=(E.embalses||[]).filter(r=>r.latitude!=null);
-  assessAll(); render();
+  S.nc=E.nc||null;
+  assessAll(); drawNc(); render();
   const age=E.actualizado?(Date.now()-new Date(E.actualizado).getTime())/3600e3:0;
   if(age>4) banner("warn",`Los datos del SENAMHI tienen más de ${Math.round(age)} h de antigüedad (${esc(S.updatedAt)}). Revise la tarea automática de actualización en GitHub.`);
   else banner("");
+}
+function parseLocal(t){ const m=/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/.exec(t||""); return m?`${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:00-05:00`:null; }
+async function loadNowcasting(){
+  const rep=await api("risks/nowcasting/report"), prod=[], poly={};
+  await Promise.all(NC.keys.map(async ([k,ak,t])=>{
+    const p=rep[ak]; if(!p||!p.file) throw new Error("sin "+ak);
+    const j=await geo(WFS_NC(p.file),60000);
+    poly[k]=(j.features||[]).filter(f=>f.geometry&&f.properties&&f.properties.nivel).map(f=>({n:+f.properties.nivel,a:f.properties.ppmin,b:f.properties.ppmax,g:f.geometry,_bb:bboxOf(f.geometry)}));
+    prod.push({k,t,valido:parseLocal(p.validDate),file:p.file}); }));
+  prod.sort((a,b)=>NC.keys.findIndex(x=>x[0]===a.k)-NC.keys.findIndex(x=>x[0]===b.k));
+  return {emision:parseLocal(rep.emissionDate),prod,poly};
 }
 async function loadAll(){
   if(EMBED) return loadEmbedded();
@@ -459,6 +515,7 @@ async function loadAll(){
     settle("fc",api("hydrology/forecasts")), settle("res",api("hydrology/reservoirs"))]);
   for(const p of pickDaily(wid)){ daily = await settle("daily",api(p)); if(daily&&daily.length) break; }
   avi = await settle("aviso",geo(WFS_AVISO));
+  const ncNew = await settle("nc",loadNowcasting());
   let cached=false;
   if(!sta){ try{ const c=JSON.parse(localStorage.getItem("mh_cache")||"null"); if(c){ ({wid,sta,daily,fc,rsv,avi}=c); cached=true; S.fetchedAt=new Date(c.ts); } }catch(e){} }
   if(sta){
@@ -470,7 +527,8 @@ async function loadAll(){
       try{ const d=await api("hydrology/stations/"+encodeURIComponent(x.code)); x.water=d.waterBody||""; x.riverTxt=norm(x.water+" "+x.basin); }catch(e){} }));
     S.reservoirs=(rsv||[]).filter(r=>r.latitude!=null);
     S.aviso = prepFC(avi);
-    assessAll(); render();
+    if(ncNew) S.nc = ncNew;
+    assessAll(); drawNc(); render();
     if(cached) banner("warn",`No hay conexión con el SENAMHI. Mostrando datos guardados de <b>${esc(S.fetchedAt.toLocaleString("es-PE"))}</b>. Se reintentará automáticamente.`);
     else if(!daily) banner("warn","No se pudo leer el reporte diario de caudales; se usan solo niveles de alerta y pronóstico.");
     else banner("");
@@ -509,9 +567,9 @@ $("#lvBtns").onclick=e=>{const b=e.target.closest(".lv"); if(!b) return; const l
 $("#list").addEventListener("toggle",e=>{ if(e.target.id==="grp0") openSinRiesgo=e.target.open; },true);
 $("#list").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.classList.contains("item")) e.target.click(); });
 $("#btnCsv").onclick=()=>{
-  const h=["Central","Empresa","Tipo","Potencia efectiva MW","Departamento","Provincia","Distrito","Nivel","Motivos","Latitud","Longitud","Consulta SENAMHI"];
+  const h=["Central","Empresa","Tipo","Potencia efectiva MW","Potencia instalada MW","Departamento","Provincia","Distrito","Nivel","Motivos","Latitud","Longitud","Consulta SENAMHI"];
   const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
-  const rows=CENTRALES.filter(passes).sort((a,b)=>b.lvl-a.lvl||b.p-a.p).map(c=>[c.n,c.e,(TYPES[c.t]||{}).name,c.p,c.dep,c.prov,c.dist,LV[c.lvl].name,
+  const rows=CENTRALES.filter(passes).sort((a,b)=>b.lvl-a.lvl||b.p-a.p).map(c=>[c.n,c.e,(TYPES[c.t]||{}).name,c.p,c.pi,c.dep,c.prov,c.dist,LV[c.lvl].name,
     c.reasons.map(r=>r.kind+": "+r.txt.replace(/<[^>]+>/g,"")).join(" | "),c.lat,c.lon,S.updatedAt].map(q).join(","));
   const blob=new Blob(["\ufeff"+h.map(q).join(",")+"\n"+rows.join("\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`riesgo_centrales_${new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}.csv`; a.click();
